@@ -245,22 +245,25 @@ double CalculateLotSize(double entryPrice, double slPrice)
 {
    double balance    = AccountInfoDouble(ACCOUNT_BALANCE);
    double riskAmount = balance * InpRiskPercent / 100.0;
-   double slPoints   = MathAbs(entryPrice - slPrice) / _Point;
+   double slDistance = MathAbs(entryPrice - slPrice);
 
-   if(slPoints <= 0) return 0;
+   if(slDistance <= 0) return 0;
 
    double tickValue = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
    double tickSize  = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
    if(tickValue <= 0 || tickSize <= 0) return 0;
 
-   double lotSize = riskAmount / (slPoints * tickValue / tickSize);
+   double lotSize = riskAmount / (slDistance / tickSize * tickValue);
 
    double minLot  = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
    double maxLot  = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
    double lotStep = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
 
    lotSize = MathFloor(lotSize / lotStep) * lotStep;
-   lotSize = MathMax(lotSize, minLot);
+   if(lotSize < minLot) {
+      Print("Minimální lot by překročil nastavené riziko. Přeskakuji.");
+      return 0;
+   }
    lotSize = MathMin(lotSize, maxLot);
 
    return NormalizeDouble(lotSize, 2);
@@ -270,9 +273,9 @@ double CalculateLotSize(double entryPrice, double slPrice)
 double GetPipSize()
 {
    int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
-   // JPY páry mají 3 desetinná místa, ostatní 5
-   if(digits == 3 || digits == 2) return _Point * 100;
-   return _Point * 10;
+   // 3/5místné kotace mají pip = 10 bodů, 2/4místné pip = 1 bod
+   if(digits == 3 || digits == 5) return _Point * 10;
+   return _Point;
 }
 
 //+------------------------------------------------------------------+
